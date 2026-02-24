@@ -1,0 +1,41 @@
+# Debug
+
+You can launch both the frontend and backend in one Docker command: 
+
+```bash
+docker compose up --build
+```
+
+You can also launch your application locally.
+
+```bash
+ng serve
+```
+
+And simply launch your dotnet application
+
+# Deployment
+
+https://developers.google.com/codelabs/building-a-web-app-with-angular-and-firebase#10
+
+## Backend
+
+```bash
+cd /pstuff/perso/mtt-shuffler/PlayerRandomizer
+dotnet publish -c Release
+gcloud builds submit --tag europe-west9-docker.pkg.dev/td-forms/cnp/shuffler-backend
+```
+
+Then deploy a container on [Cloud Run](https://console.cloud.google.com/run?inv=1&invt=Ab3EgQ&project=td-forms)
+
+Don't forget to update the revision used by cloud run.
+
+## Frontend
+
+```bash
+cd /pstuff/perso/mtt-shuffler/shuffler-front
+firebase login # Only the first time connecting to the project
+firebase init # Only the first time connecting to the projec
+ng build
+firebase deploy
+```

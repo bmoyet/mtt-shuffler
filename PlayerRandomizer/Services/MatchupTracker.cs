@@ -9,6 +9,9 @@ public class MatchupTracker
     // Key: "SmallerId-LargerId", Value: Count of games played
     public Dictionary<string, int> History { get; set; } = [];
     
+    // Store raw history of groups for export
+    public List<List<string>> RecordedTournaments { get; set; } = [];
+
     // Secondary source for static history (e.g. CSV files) that is not saved to JSON
     [JsonIgnore]
     public MatchupTracker? ReadOnlyBase { get; set; }
@@ -26,6 +29,8 @@ public class MatchupTracker
 
     public void RecordSession(List<Player> group)
     {
+        RecordedTournaments.Add(group.Select(p => p.Name).ToList());
+
         // Update history for every pair in the group
         for (int i = 0; i < group.Count; i++)
         {
