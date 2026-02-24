@@ -1,19 +1,16 @@
 import { useState, useEffect, ChangeEvent, useMemo } from 'react';
-
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
-
-interface PlayerMatrixRow {
-  id: number;
-  name: string;
-  confrontations: Record<string, number>;
-}
+import { useAppState } from '../context/AppStateContext';
+import type { PlayerMatrixRow } from '../engine/types';
 
 interface ShuffleProps {
   onNext: () => void;
 }
 
 export default function Shuffle({ onNext }: ShuffleProps) {
-  const [actualMatrix, setActualMatrix] = useState<PlayerMatrixRow[]>([]);
+  const { getMatrix, generateGroups, stateVersion } = useAppState();
+
+  const [actualMatrix, setActualMatrix] = useState<PlayerMatrixRow[]>(() => getMatrix());
+  const [frozenActualMatrix, setFrozenActualMatrix] = useState<PlayerMatrixRow[] | null>(null);
   const [newMatrix, setNewMatrix] = useState<PlayerMatrixRow[]>([]);
   const [viewMode, setViewMode] = useState<'actual' | 'new'>('actual');
   const [participantsText, setParticipantsText] = useState<string>('');
@@ -21,19 +18,10 @@ export default function Shuffle({ onNext }: ShuffleProps) {
   const [isGenerated, setIsGenerated] = useState<boolean>(false);
   const [showOnlyParticipants, setShowOnlyParticipants] = useState<boolean>(false);
 
+  // Refresh actual matrix whenever global state changes (e.g. after history load)
   useEffect(() => {
-    fetchMatrix();
-  }, []);
-
-  const fetchMatrix = async () => {
-    try {
-      const res = await fetch(`${API_URL}/matrix`);
-      const data = await res.json();
-      setActualMatrix(data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    setActualMatrix(getMatrix());
+  }, [stateVersion, getMatrix]);
 
   const handleTextChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const text = e.target.value;
@@ -58,28 +46,20 @@ export default function Shuffle({ onNext }: ShuffleProps) {
     setParticipantsText(newParts.join('\n'));
   };
 
-  const handleGenerate = async () => {
+  const handleGenerate = () => {
     if (participants.length < 2) {
       alert("Need at least 2 participants");
       return;
     }
-
     try {
-      const res = await fetch(`${API_URL}/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(participants)
-      });
-      
-      if (res.ok) {
-        const data = await res.json();
-        setNewMatrix(data);
-        setIsGenerated(true);
-        setViewMode('new');
-        onNext();
-      } else {
-        alert("Generation failed: " + await res.text());
-      }
+      // Snapshot the current matrix BEFORE generation mutates the tracker
+      const snapshot = getMatrix().map(row => ({ ...row, confrontations: { ...row.confrontations } }));
+      const updatedMatrix = generateGroups(participants);
+      setFrozenActualMatrix(snapshot);
+      setNewMatrix(updatedMatrix);
+      setIsGenerated(true);
+      setViewMode('new');
+      onNext();
     } catch (err) {
       console.error(err);
       alert("Error generating groups");
@@ -87,10 +67,11 @@ export default function Shuffle({ onNext }: ShuffleProps) {
   };
 
   const augmentedActualMatrix = useMemo(() => {
-    const existingNames = new Set(actualMatrix.map(r => r.name.toLowerCase()));
+    const baseMatrix = frozenActualMatrix ?? actualMatrix;
+    const existingNames = new Set(baseMatrix.map(r => r.name.toLowerCase()));
     const missingParticipants = participants.filter(p => !existingNames.has(p.toLowerCase()));
 
-    if (missingParticipants.length === 0) return actualMatrix;
+    if (missingParticipants.length === 0) return baseMatrix;
 
     const newRows: PlayerMatrixRow[] = missingParticipants.map((name, index) => ({
       id: -(index + 1),
@@ -98,7 +79,7 @@ export default function Shuffle({ onNext }: ShuffleProps) {
       confrontations: {}
     }));
 
-    const allRows = [...actualMatrix, ...newRows];
+    const allRows = [...baseMatrix, ...newRows];
 
     return allRows.map(row => {
       const newConfrontations = { ...row.confrontations };
@@ -110,12 +91,13 @@ export default function Shuffle({ onNext }: ShuffleProps) {
       });
       return { ...row, confrontations: newConfrontations };
     });
-  }, [actualMatrix, participants]);
+  }, [actualMatrix, frozenActualMatrix, participants]);
 
   let matrixToDisplay = viewMode === 'actual' ? augmentedActualMatrix : newMatrix;
   if (showOnlyParticipants && participants.length > 0) {
     matrixToDisplay = matrixToDisplay.filter(p => participants.map(p => p.toLowerCase()).includes(p.name.toLowerCase()));
   }
+  matrixToDisplay = [...matrixToDisplay].sort((a, b) => a.name.localeCompare(b.name));
 
   const allValues = [
     ...actualMatrix.flatMap(row => Object.values(row.confrontations)),

@@ -1,8 +1,10 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+import { useAppState } from '../context/AppStateContext';
 
 export default function Extract() {
+  const { downloadHistory } = useAppState();
+
   const handleDownload = () => {
-    window.location.href = `${API_URL}/download`;
+    downloadHistory();
   };
 
   return (

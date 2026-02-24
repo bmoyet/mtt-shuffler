@@ -1,12 +1,12 @@
 import { useState, ChangeEvent } from 'react';
-
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+import { useAppState } from '../context/AppStateContext';
 
 interface InitializeProps {
   onNext: () => void;
 }
 
 export default function Initialize({ onNext }: InitializeProps) {
+  const { initializeHistory } = useAppState();
   const [tournaments, setTournaments] = useState<string[][]>([]);
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -42,23 +42,10 @@ export default function Initialize({ onNext }: InitializeProps) {
     setTournaments(newTournaments);
   };
 
-  const handleLoad = async () => {
-    try {
-      const res = await fetch(`${API_URL}/history`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(tournaments)
-      });
-      if (res.ok) {
-        alert('History loaded successfully!');
-        onNext();
-      } else {
-        alert('Failed to load history.');
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Error connecting to server.');
-    }
+  const handleLoad = () => {
+    initializeHistory(tournaments);
+    alert('History loaded successfully!');
+    onNext();
   };
 
   return (
@@ -96,7 +83,7 @@ export default function Initialize({ onNext }: InitializeProps) {
           
           <div className="fixed-footer">
             <button className="btn btn-primary" onClick={handleLoad}>
-              Load History to Server
+              Load History
             </button>
           </div>
         </>
