@@ -36,6 +36,6 @@ Don't forget to update the revision used by cloud run.
 cd /pstuff/perso/mtt-shuffler/shuffler-front
 firebase login # Only the first time connecting to the project
 firebase init # Only the first time connecting to the projec
-ng build
+npm run build
 firebase deploy
 ```
